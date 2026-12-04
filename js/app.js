@@ -69,7 +69,7 @@
   app.bonus = function (amount, reason) { var n = P.coins.add(amount, reason); if (n) { store.logCoins(n, reason); showCoins(true); } return n; };
 
   // ---------------------------------------------------------------- rounds
-  var TITLES = { heute: '▶ Heute üben', neu: '🆕 Neue Vokabeln', alt: '🔁 Alte Vokabeln', fehler: '🎯 Meine Fehler', grammatik: '📘 Grammatik',
+  var TITLES = { vt: '📗 Vokabeltest üben', vtprobe: '📗 Probe-Vokabeltest', heute: '▶ Heute üben', neu: '🆕 Neue Vokabeln', alt: '🔁 Alte Vokabeln', fehler: '🎯 Meine Fehler', grammatik: '📘 Grammatik',
                  mix: '🔀 Gemischtes Training', ka: '📝 Klassenarbeit üben', probe: '📝 Probe-Klassenarbeit' };
   var EMPTY = {
     fehler: 'Gerade gibt es keine Fehler zum Üben. Super! Neue Fehler sammelt Robin beim Üben für dich.',
@@ -108,6 +108,7 @@
     if (r === 'grammatik') return S.grammar(app);
     if (/^grammatik\//.test(r)) return S.module(app, decodeURIComponent(r.slice(10)));
     if (r === 'klassenarbeit') return S.test(app);
+    if (r === 'vokabeltest') return S.vocabTest(app);
     if (r === 'fortschritt') return S.progress(app);
     if (/^woerter\//.test(r)) return S.unitWords(app, decodeURIComponent(r.slice(8)));
     if (r === 'eltern' || /^eltern\//.test(r)) return EB.parent.open(app, r.slice(7) || 'start');

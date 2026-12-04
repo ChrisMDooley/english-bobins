@@ -7,15 +7,15 @@
  *   1st try wrong                → "Noch nicht." (no answer shown) + first letter as a tip → 2nd try
  *   2nd try wrong / "Hilfe" 3×   → the answer, in syllables, and Lukas copies it once
  * Words he did not know come back once later in the same round.
- * Probe-Klassenarbeit: one try, no feedback until the end.
+ * Probe-Klassenarbeit / Probe-Vokabeltest: one try, no help, but right/wrong shown after each answer.
  */
 (function (root) {
   'use strict';
   var EB = root.EB, U = EB.ui, h = U.h, C = EB.check, G = EB.grammar;
 
-  var MODE_REASON = { heute: 'Heute geübt', neu: 'Neue Vokabeln', alt: 'Vokabeln wiederholt', fehler: 'Fehler geübt', grammatik: 'Grammatik geübt',
+  var MODE_REASON = { vt: 'Vokabeltest geübt', vtprobe: 'Probe-Vokabeltest', heute: 'Heute geübt', neu: 'Neue Vokabeln', alt: 'Vokabeln wiederholt', fehler: 'Fehler geübt', grammatik: 'Grammatik geübt',
                       mix: 'Gemischtes Training', ka: 'Für die Klassenarbeit geübt', probe: 'Probe-Klassenarbeit', verbessern: 'Fehler verbessert' };
-  var BONUS = { heute: 5, probe: 8, verbessern: 3 };
+  var BONUS = { heute: 5, probe: 8, vtprobe: 8, verbessern: 3 };
 
   function run(app, round, opts) {
     opts = opts || {};
@@ -57,6 +57,19 @@
       window.scrollTo(0, 0);
     }
     function advance() { i++; next(); }
+    // test rounds: no help, but right after each answer Lukas sees whether it was right (Chris, 4.12.2026)
+    function testVerdict(state, fb, inp, btn, r, right) {
+      var ok = r.exact, near = !ok && r.known;
+      fb.innerHTML = '';
+      var box = h('div', { class: 'fb-box ' + (ok ? 'ok' : near ? 'spell' : 'no') + ' test-verdict' }, [
+        h('p', { class: 'fb-title', text: ok ? '✓ Richtig!' : near ? '≈ Fast – gewusst, aber anders geschrieben.' : '✗ Leider falsch.' })]);
+      if (!ok) box.appendChild(h('p', {}, [h('span', { class: 'lab', text: 'Richtig ist: ' }), h('strong', { text: right })]));
+      fb.appendChild(box);
+      inp.readOnly = true; inp.classList.add(ok ? 'is-ok' : 'is-no');
+      btn.textContent = i + 1 >= steps.length ? 'Ergebnis ›' : 'Weiter ›';
+      state.phase = 'done';
+      setTimeout(function () { btn.focus(); }, 30);
+    }
     function continueButton(label) {
       var b = h('button', { class: 'btn primary next', type: 'button', text: label || 'Weiter ›', onclick: advance });
       setTimeout(function () { b.focus(); }, 30);
@@ -122,7 +135,7 @@
         if (r.verdict === 'empty' && !test) { tip.innerHTML = ''; tip.appendChild(h('p', { class: 'soft-line', text: 'Schreib deine Antwort hinein – oder nimm die Hilfe.' })); inp.focus(); return; }
         state.tries++;
         if (state.tries === 1) { state.first = r.verdict; state.firstInput = v; } else state.second = r.verdict;
-        if (test) { results.push({ step: s, r: r, input: v }); record(); return advance(); }
+        if (test) { results.push({ step: s, r: r, input: v }); record(); return testVerdict(state, fb, inp, checkBtn, r, dir === 'en-de' ? DE(w.de) : en); }
         fb.innerHTML = ''; tip.innerHTML = '';
         if (r.exact) return done(true, r);
         if (r.known) {
@@ -271,7 +284,7 @@
         if (r.verdict === 'empty' && !test) { fb.innerHTML = ''; fb.appendChild(h('p', { class: 'soft-line', text: 'Schreib deine Antwort hinein.' })); return; }
         state.tries++;
         if (state.tries === 1) { state.first = r.verdict; state.firstInput = v; } else state.second = r.verdict;
-        if (test) { results.push({ step: s, r: r, input: v }); record(); return advance(); }
+        if (test) { results.push({ step: s, r: r, input: v }); record(); return testVerdict(state, fb, inp, checkBtn, r, G.filled(it, it.answers[0])); }
         fb.innerHTML = '';
         if (r.exact) return done(true, r);
         if (r.verdict === 'spelling' || r.verdict === 'typo') {
@@ -381,9 +394,10 @@
         else { nW++; if (x.r.exact) okW++; else { if (x.r.known) nearW++; wrongSteps.push(x.step); } }
       });
       var sum = { mode: 'probe', n: results.length, right: okW + okG, known: nearW, wrong: results.length - okW - okG - nearW, startedAt: startedAt, endedAt: endedAt };
-      var paid = app.roundEnd(sum, 0, results.length >= 8 ? BONUS.probe : 0, MODE_REASON.probe);
+      sum.mode = round.mode;
+      var paid = app.roundEnd(sum, 0, results.length >= 8 ? BONUS.probe : 0, MODE_REASON[round.mode] || MODE_REASON.probe);
       sum.coins = paid; store.logRound(sum);
-      v.appendChild(h('h1', { class: 'screen-h', text: 'Deine Probe-Klassenarbeit' }));
+      v.appendChild(h('h1', { class: 'screen-h', text: round.mode === 'vtprobe' ? 'Dein Probe-Vokabeltest' : 'Deine Probe-Klassenarbeit' }));
       var pct = results.length ? (okW + okG + nearW * 0.5) / results.length : 0;
       v.appendChild(U.robinSays(app.robin(pct >= 0.8 ? 'celebrating' : 'encouraging', 72), pct >= 0.8 ? 'Das sieht richtig gut aus!' : 'Gut, dass du geübt hast. Jetzt weißt du genau, was noch fehlt.'));
       v.appendChild(h('div', { class: 'nums' }, [num(okW + '/' + nW, 'Vokabeln richtig'), num(nearW, 'Vokabeln fast (Schreibung)'), nG ? num(okG + '/' + nG, 'Grammatik richtig') : null]));

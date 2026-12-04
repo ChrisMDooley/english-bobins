@@ -14,7 +14,9 @@
  *   grammatik one module (or all due concepts)
  *   mix       vocabulary in the parent's proportions (default 60 % current · 25 % old · 15 % difficult)
  *   ka        Klassenarbeit üben: the test units + modules, weakest first, with feedback
- *   probe     Probe-Klassenarbeit: written, no feedback until the end
+ *   probe     Probe-Klassenarbeit: written, no help; right/wrong after each answer
+ *   vt        Vokabeltest üben: the quiz units, weakest first, with full help
+ *   vtprobe   Probe-Vokabeltest: like probe, only words (no grammar)
  */
 (function (root) {
   'use strict';
@@ -158,7 +160,7 @@
   function build(mode, content, store, opts) {
     opts = opts || {};
     var c = ctx(content, store, opts.rnd, opts.units), st = c.st, taken = {}, steps = [], plan = {};
-    c.newLeft = opts.maxNew || ({ heute: 6, neu: 8, mix: 6, ka: 8 })[mode] || 0;
+    c.newLeft = opts.maxNew || ({ heute: 6, neu: 8, mix: 6, ka: 8, vt: 10 })[mode] || 0;
     var size = +st.roundSize || 20;
     if (mode === 'heute') {
       var D = st.daily || { neu: 8, alt: 6, fehler: 4, gram: 4 };
@@ -202,18 +204,19 @@
       if (h2.length + c2.length + o2.length < size) c2 = c2.concat(mark(pickCurrent(c, size - h2.length - c2.length - o2.length, taken), taken));
       plan = { neu: c2.length, alt: o2.length, fehler: h2.length };
       steps = withCards(c, c2, asks(c, o2, 'alt').concat(asks(c, h2, 'fehler')));
-    } else if (mode === 'ka' || mode === 'probe') {
-      var test = store.doc.test || {}, tu = (test.units || []).filter(function (u) { return content.unitById[u]; });
+    } else if (mode === 'ka' || mode === 'probe' || mode === 'vt' || mode === 'vtprobe') {
+      var vt = mode === 'vt' || mode === 'vtprobe';
+      var test = (vt ? root.EB.data.vocabTest : store.doc.test) || {}, tu = (test.units || []).filter(function (u) { return content.unitById[u]; });
       if (!tu.length) tu = c.unitIds;
       var tw = content.uniqueWords(content.wordsIn(tu));
       var tm = (test.modules || []).map(function (id) { return content.modById[id]; }).filter(Boolean);
       if (!tm.length && !(test.units || []).length) tm = activeModules(c);
-      if (mode === 'probe') {
-        var nW = Math.min(tw.length, opts.words || 20), pick = T.shuffle(tw, c.rnd).slice(0, nW);
-        var nEn = Math.round(nW * 0.25);
+      if (mode === 'probe' || mode === 'vtprobe') {
+        var nW = Math.min(tw.length, opts.words || (vt ? 30 : 20)), pick = T.shuffle(tw, c.rnd).slice(0, nW);
+        var nEn = Math.round(nW * (vt ? 0.4 : 0.25));
         steps = pick.map(function (w, k) { return { kind: 'word', word: w, dir: k < nEn ? 'en-de' : 'de-en', test: true }; });
         steps = T.shuffle(steps, c.rnd);
-        var tg = pickGram(c, tm, Math.min(8, Math.max(tm.length * 3, 0)));
+        var tg = vt ? [] : pickGram(c, tm, Math.min(8, Math.max(tm.length * 3, 0)));
         tg.forEach(function (g) { g.test = true; });
         steps = steps.concat(tg);
         plan = { words: nW, gram: tg.length };
@@ -231,7 +234,7 @@
         kg.forEach(function (g, k) { steps.splice(Math.min(steps.length, (k + 1) * Math.ceil(steps.length / (kg.length + 1)) + k), 0, g); });
       }
     }
-    return { mode: mode, steps: steps, plan: plan, test: mode === 'probe', units: c.unitIds };
+    return { mode: mode, steps: steps, plan: plan, test: mode === 'probe' || mode === 'vtprobe', units: c.unitIds };
   }
 
   // what Lukas sees on the home screen before he starts

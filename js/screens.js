@@ -43,6 +43,7 @@
       tile('🎯', 'Meine Fehler üben', p.hard + p.spell ? U.plural(p.hard + p.spell, 'Wort', 'Wörter') + (p.gramDue ? ' · Grammatik' : '') : 'gerade keine', function () { app.start('fehler'); }),
       tile('📘', 'Grammatik üben', mods.length ? mods.map(function (m) { return m.title; }).slice(0, 2).join(' · ') + (mods.length > 2 ? ' …' : '') : 'Themen ansehen', function () { app.go('grammatik'); }),
       tile('🔀', 'Gemischtes Training', (st.mix ? st.mix.neu + ' % neu · ' + st.mix.alt + ' % alt · ' + st.mix.fehler + ' % Fehler' : ''), function () { app.start('mix'); }),
+      vtTile(app),
       tile('📝', 'Klassenarbeit vorbereiten', days != null && days >= 0 ? (days === 0 ? 'heute!' : 'in ' + U.plural(days, 'Tag', 'Tagen')) : 'Probe-Arbeit schreiben', function () { app.go('klassenarbeit'); }),
       tile('📈', 'Mein Lernfortschritt', [U.stageBar(c), ' ' + c.sicher + ' sicher'], function () { app.go('fortschritt'); })
     ]);
@@ -106,6 +107,37 @@
     app.setView(v, { back: true });
   }
 
+
+  // ---------------------------------------------------------------- Vokabeltest (data/vt-*.js), separate from the Klassenarbeit
+  function vtInfo(app) {
+    var t = EB.data && EB.data.vocabTest; if (!t) return null;
+    var days = app.daysUntil(t.date); if (days < -1) return null;
+    return { t: t, days: days };
+  }
+  function vtTile(app) {
+    var x = vtInfo(app); if (!x) return null;
+    return tile('📗', x.t.label + ' ' + x.t.pages, x.days < 0 ? 'vorbei – trotzdem üben' : x.days === 0 ? 'heute!' : x.days === 1 ? 'morgen!' : 'in ' + U.plural(x.days, 'Tag', 'Tagen'), function () { app.go('vokabeltest'); }, 'tile-vt');
+  }
+  function vocabTest(app) {
+    var content = app.content, store = app.store, x = vtInfo(app);
+    if (!x) return home(app);
+    var t = x.t, units = t.units.filter(function (u) { return content.unitById[u]; });
+    var v = h('section', { class: 'menu narrow' }, [h('h1', { class: 'screen-h', text: '📗 ' + t.label + ' (' + t.pages + ')' })]);
+    v.appendChild(U.robinSays(app.robin('glasses', 64), x.days > 0 ? 'Der ' + t.label + ' ist am ' + new Date(t.date + 'T08:00').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }) + ' – noch ' + U.plural(x.days, 'Tag', 'Tage') + '. Jeden Tag ein bisschen!' : x.days === 0 ? 'Heute ist der ' + t.label + '. Einmal kurz durch – du schaffst das!' : 'Der ' + t.label + ' ist vorbei. Die Wörter bleiben in der Wiederholung.'));
+    var tw = content.uniqueWords(content.wordsIn(units)), c = store.counts(tw);
+    var box = h('div', { class: 'card' });
+    box.appendChild(h('p', { class: 'lab', text: 'Was drankommt' }));
+    box.appendChild(h('p', { text: units.map(function (u) { return content.unitLabel(u); }).join(' · ') + ' – ' + tw.length + ' Wörter' }));
+    box.appendChild(h('p', { class: 'ready' }, [U.stageBar(c), ' ' + (c.sicher + c.fast) + ' von ' + c.total + ' Wörtern sitzen schon (fast) sicher']));
+    v.appendChild(box);
+    v.appendChild(h('div', { class: 'list big-actions' }, [
+      h('button', { class: 'list-item', type: 'button', onclick: function () { app.start('vt'); } }, [h('span', { class: 'li-icon', text: '🏋️' }), h('span', { class: 'li-text' }, [h('strong', { text: 'Vokabeln für den Test üben' }), h('span', { class: 'note', text: 'Neue Wörter zuerst ansehen, dann abfragen – mit Hilfe. Was noch nicht sitzt, kommt zuerst.' })])]),
+      h('button', { class: 'list-item', type: 'button', onclick: function () { app.start('vtprobe'); } }, [h('span', { class: 'li-icon', text: '📝' }), h('span', { class: 'li-text' }, [h('strong', { text: 'Probe-Vokabeltest (30 Wörter)' }), h('span', { class: 'note', text: 'Deutsch → Englisch und Englisch → Deutsch, ohne Hilfe. Nach jedem Wort siehst du sofort, ob es stimmt.' })])]),
+      h('button', { class: 'list-item', type: 'button', onclick: function () { app.go('woerter/' + encodeURIComponent(units[0])); } }, [h('span', { class: 'li-icon', text: '📋' }), h('span', { class: 'li-text' }, [h('strong', { text: 'Wortliste ansehen' }), h('span', { class: 'note', text: 'Alle Wörter mit Deutsch und 🔊.' })])])
+    ]));
+    app.setView(v, { back: true });
+  }
+
   // ---------------------------------------------------------------- Klassenarbeit
   function test(app) {
     var content = app.content, store = app.store, t = store.doc.test, days = t.date ? app.daysUntil(t.date) : null;
@@ -126,7 +158,7 @@
     v.appendChild(box);
     v.appendChild(h('div', { class: 'list big-actions' }, [
       h('button', { class: 'list-item', type: 'button', onclick: function () { app.start('ka'); } }, [h('span', { class: 'li-icon', text: '🏋️' }), h('span', { class: 'li-text' }, [h('strong', { text: 'Für die Klassenarbeit üben' }), h('span', { class: 'note', text: 'Die Wörter, die noch nicht sitzen, zuerst – mit Hilfe und Erklärungen.' })])]),
-      h('button', { class: 'list-item', type: 'button', onclick: function () { app.start('probe'); } }, [h('span', { class: 'li-icon', text: '📝' }), h('span', { class: 'li-text' }, [h('strong', { text: 'Probe-Klassenarbeit schreiben' }), h('span', { class: 'note', text: 'Wie in der Schule: aufschreiben, keine Hilfe. Am Ende siehst du alles – und verbesserst deine Fehler.' })])])
+      h('button', { class: 'list-item', type: 'button', onclick: function () { app.start('probe'); } }, [h('span', { class: 'li-icon', text: '📝' }), h('span', { class: 'li-text' }, [h('strong', { text: 'Probe-Klassenarbeit schreiben' }), h('span', { class: 'note', text: 'Wie in der Schule, ohne Hilfe. Nach jeder Aufgabe siehst du sofort, ob sie richtig war – am Ende verbesserst du deine Fehler.' })])])
     ]));
     app.setView(v, { back: true });
   }
@@ -199,5 +231,5 @@
     app.setView(v, { back: true });
   }
 
-  EB.screens = { home: home, grammar: grammar, module: module, test: test, progress: progress, unitWords: unitWords, modProgress: modProgress };
+  EB.screens = { vocabTest: vocabTest, home: home, grammar: grammar, module: module, test: test, progress: progress, unitWords: unitWords, modProgress: modProgress };
 })(typeof window !== 'undefined' ? window : globalThis);

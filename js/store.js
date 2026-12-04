@@ -51,6 +51,14 @@
   };
   // a Klassenarbeit that ships with the app (data/ka2-london.js …): set once per device, afterwards the parent decides
   P.applyDefaultTest = function () {
+    var vt = root.EB && root.EB.data && root.EB.data.vocabTest, d0 = this.doc;
+    d0.testsApplied = d0.testsApplied || {};
+    // a vocab quiz (data/vt-*.js): its units become "aktuell" once per device, so Heute üben includes them
+    if (vt && vt.id && !d0.testsApplied[vt.id]) {
+      d0.testsApplied[vt.id] = Date.now();
+      d0.settings.activeUnits = (d0.settings.activeUnits || []).filter(function (u) { return vt.units.indexOf(u) < 0; }).concat(vt.units);
+      this.save();
+    }
     var t = root.EB && root.EB.data && root.EB.data.defaultTest, d = this.doc;
     if (!t || !t.id) return false;
     d.testsApplied = d.testsApplied || {};

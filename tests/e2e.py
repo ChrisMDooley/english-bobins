@@ -99,7 +99,7 @@ with sync_playwright() as p:
 
     # ------------------------------------------------------------ start page
     pg.goto(URL + '?child=lukas'); pg.wait_for_selector('.today-btn')
-    check(pg.locator('.tile').count() == 7, '7 tiles on the start page', pg.locator('.tile').count())
+    check(pg.locator('.tile').count() in (7, 8), '7 tiles on the start page (+ Vokabeltest while it is on)', pg.locator('.tile').count())
     for t in ['Neue Vokabeln üben', 'Alte Vokabeln wiederholen', 'Meine Fehler üben', 'Grammatik üben', 'Gemischtes Training', 'Klassenarbeit vorbereiten', 'Mein Lernfortschritt']:
         check(pg.locator('.tile-title', has_text=t).count() == 1, 'tile ' + t)
     check('Lukas' in pg.inner_text('.hero h1'), 'greets Lukas')
@@ -302,7 +302,7 @@ with sync_playwright() as p:
 
     # Klassenarbeit
     pg.click('.ptab:has-text("Klassenarbeit")'); pg.wait_for_selector('input[type=date]')
-    pg.fill('input[type=date]', '2026-12-01')
+    pg.fill('input[type=date]', (__import__('datetime').date.today() + __import__('datetime').timedelta(days=20)).isoformat())  # always in the future
     pg.locator('.checks').first.locator('label', has_text='Unit 5').locator('input').check()
     pg.locator('.checks').nth(1).locator('label', has_text='Simple past').locator('input').check()
     pg.click('.pbody .btn.primary:has-text("Speichern")'); pg.wait_for_timeout(80)
@@ -341,8 +341,14 @@ with sync_playwright() as p:
     while in_round(pg) and k < 40:
         s = step(pg); k += 1
         check(s['test'], 'probe step is a test step')
-        answer(pg, right_text(s) if k % 3 else 'qqq')
-        check(pg.locator('.run-body .fb-box').count() == 0, 'probe: no feedback during the test')
+        ok = bool(k % 3)
+        answer(pg, right_text(s) if ok else 'qqq')
+        check(pg.locator('.run-body .test-verdict').count() == 1, 'probe: right/wrong shown right after the answer')
+        vt = pg.inner_text('.run-body .test-verdict')
+        check(('Richtig' in vt or 'Fast' in vt) if ok else ('falsch' in vt and 'Richtig ist' in vt), 'probe verdict matches the answer', vt)
+        check(pg.locator('.run-body .tools .btn').count() == 0, 'probe: still no help after the verdict')
+        pg.click('.run-body .check')
+        pg.wait_for_timeout(40)
     pg.wait_for_selector('.probe-result')
     check(pg.locator('.res.no').count() >= 1 and pg.locator('.res.ok').count() >= 1, 'probe result list')
     pg.screenshot(path=os.path.join(OUT, '12-probe-result.png'), full_page=True)
@@ -350,6 +356,27 @@ with sync_playwright() as p:
     check(pg.locator('.run-body .tools .btn').count() >= 1, 'correction round has help again')
     play(pg, 'right')
     check(pg.locator('.summary').count() == 1, 'correction round finished')
+
+    # Vokabeltest 8.12. (S. 231–235): own tile, practice round, Probe-Vokabeltest with right/wrong after each word
+    pg.goto(URL + '?child=lukas#/home'); pg.wait_for_selector('.today-btn')
+    if pg.locator('.tile:has-text("Vokabeltest")').count():
+        pg.click('.tile:has-text("Vokabeltest")'); pg.wait_for_selector('.big-actions')
+        check('gentleman' in pg.inner_text('main') and 'positive' in pg.inner_text('main'), 'vocab test page shows the pages')
+        pg.click('.list-item:has-text("Probe-Vokabeltest")'); pg.wait_for_selector('.run-body .card')
+        k = 0
+        while in_round(pg) and k < 40:
+            s = step(pg); k += 1
+            check(s['kind'] == 'word' and s['test'], 'vocab probe: only words, test steps')
+            answer(pg, right_text(s) if k % 4 else 'qqq')
+            check(pg.locator('.run-body .test-verdict').count() == 1, 'vocab probe: verdict after each word')
+            pg.click('.run-body .check'); pg.wait_for_timeout(30)
+        pg.wait_for_selector('.probe-result')
+        check('Probe-Vokabeltest' in pg.inner_text('main'), 'vocab probe result title')
+        pg.screenshot(path=os.path.join(OUT, '12b-vocab-probe-result.png'), full_page=True)
+        pg.goto(URL + '?child=lukas#/start/vt'); pg.wait_for_timeout(150)
+        check(in_round(pg), 'vocab test practice starts')
+        play(pg, 'mixed')
+        check(pg.locator('.summary').count() == 1, 'vocab test practice ends')
 
     # mix, grammar mixed, ka run without errors
     for mode in ['mix', 'grammatik', 'ka']:

@@ -283,3 +283,6 @@ textarea.mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size
 /* Lesen / Hören (Klassenarbeit-Paket Nr. 2) */
 .card.reading { background: var(--navy-soft); border-left: 4px solid var(--navy); box-shadow: none; padding: .8rem 1rem; margin: .4rem 0 .6rem; font-size: 1.08em; line-height: 1.55; }
 .listen-row { gap: .5rem; margin: .4rem 0 .6rem; flex-wrap: wrap; }
+.answer-in.is-ok { border-color: #7CC39A; background: var(--good-soft); }
+.answer-in.is-no { border-color: #E39A8A; background: var(--no-soft); }
+.test-verdict .lab { color: var(--ink-soft); }
